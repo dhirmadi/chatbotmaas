@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open Source Mentor Bot</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="gradient-bg"></div>
+    <main class="container">
+      <header class="header">
+        <div class="logo">🧭</div>
+        <h1>Open Source Mentor Bot</h1>
+        <p class="subtitle">Your friendly Red Hat–style open source guide</p>
+      </header>
+
+      <div class="layout">
+        <section id="chat" class="chat"></section>
+        <aside class="debug-panel">
+          <div class="debug-header">
+            <span>Debug</span>
+            <button id="toggle-debug" type="button">Hide</button>
+          </div>
+          <div id="debug-content" class="debug-content">
+            <div class="muted">Send a prompt to see request/response details here.</div>
+          </div>
+          <div class="uploader">
+            <div class="muted">Upload up to 5 files (.md, .txt, .pdf, .docx), max 20MB each</div>
+            <input id="file-input" type="file" multiple accept=".md,.txt,.pdf,.docx" />
+            <button id="upload-btn" type="button">Upload & Ingest</button>
+            <div id="upload-status" class="upload-status muted"></div>
+          </div>
+        </aside>
+      </div>
+
+      <form id="chat-form" class="composer">
+        <input id="chat-input" type="text" placeholder="Ask about open source, docs, Podman, LiteMAAS..." autocomplete="off" />
+        <button id="send-btn" type="submit">Send</button>
+      </form>
+
+      <footer class="footer">
+        <span>Powered by LiteMAAS, Qdrant, and Docling</span>
+      </footer>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+  </html>
+
+

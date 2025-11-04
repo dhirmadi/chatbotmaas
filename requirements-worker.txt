@@ -1,0 +1,10 @@
+# Base client + embedding
+qdrant-client==1.9.2
+fastembed==0.3.1
+
+# Docling stack (OCR and parsers)
+docling~=2.0
+
+# Optional: if running standalone debug scripts
+python-dotenv==1.0.1
+requests==2.32.3

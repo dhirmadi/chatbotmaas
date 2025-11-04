@@ -1,0 +1,71 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# System deps will be installed and purged in the pip step to keep final size small
+
+COPY requirements-worker.txt ./
+# Install build deps, pip deps, then purge build deps in a single layer
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+      build-essential \
+      libglib2.0-0 \
+      libmagic1; \
+    pip install --no-cache-dir -r requirements-worker.txt; \
+    # Replace GUI OpenCV with headless to reduce size
+    pip uninstall -y opencv-python || true; \
+    pip install --no-cache-dir opencv-python-headless==4.11.0.86; \
+    # Remove build chain to shrink final image
+    apt-get purge -y --auto-remove build-essential gcc g++ dpkg-dev make patch; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
+
+# Pre-download RapidOCR font to avoid runtime permission issues
+RUN python - <<'PY'
+import requests, os
+url = 'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.4.0/resources/fonts/FZYTK.TTF'
+target = '/usr/local/lib/python3.11/site-packages/rapidocr/models/FZYTK.TTF'
+os.makedirs(os.path.dirname(target), exist_ok=True)
+try:
+    r = requests.get(url, timeout=60)
+    if r.status_code == 200:
+        with open(target, 'wb') as f:
+            f.write(r.content)
+        print(f'Downloaded font to {target}')
+    else:
+        print(f'Font download HTTP {r.status_code}, will retry at runtime')
+except Exception as e:
+    print(f'Font download failed: {e}. Will retry at runtime')
+PY
+
+# Copy code (worker only needs app code; docs not necessary)
+COPY app ./app
+
+ENV CUDA_VISIBLE_DEVICES= \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    NUMEXPR_NUM_THREADS=1 \
+    ORT_LOG_SEVERITY_LEVEL=3 \
+    UPLOADS_DIR=/data/uploads
+
+# Create user and set up writable dirs; ensure RapidOCR models dir owned by appuser
+RUN useradd -m -u 1000 appuser && \
+    mkdir -p /app/.cache/rapidocr /app/.cache/huggingface /app/.cache/torch && \
+    chown -R appuser:appuser /app && \
+    chown -R appuser:appuser /usr/local/lib/python3.11/site-packages/rapidocr/models/
+
+ENV HOME=/app \
+    HF_HOME=/app/.cache/huggingface \
+    TORCH_HOME=/app/.cache/torch \
+    XDG_CACHE_HOME=/app/.cache
+
+USER appuser
+
+VOLUME ["/data/uploads"]
+
+CMD ["python", "-m", "app.worker"]

@@ -1,0 +1,59 @@
+version: "3.9"
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.9.1
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    image: mentor-bot-app:latest
+    environment:
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - AUTO_INGEST=1
+      - LITEMAAS_BASE_URL=${LITEMAAS_BASE_URL:-http://litemaas:8000}
+      - LITEMAAS_API_KEY=${LITEMAAS_API_KEY:-}
+      - LITEMAAS_MODEL=${LITEMAAS_MODEL:-Llama-4-Scout-17B-16E-W4A16}
+      - LITEMAAS_USE_CHAT=${LITEMAAS_USE_CHAT:-1}
+      - UPLOADS_DIR=/data/uploads
+    depends_on:
+      - qdrant
+    ports:
+      - "18089:8080"
+    # Example Traefik labels (if orchestrated with a shared Traefik)
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mentor.rule=Host(`${TEAM_HOST:-demo.192.168.1.117.sslip.io}`)"
+      - "traefik.http.routers.mentor.entrypoints=web"
+      - "traefik.http.services.mentor.loadbalancer.server.port=8080"
+    volumes:
+      - uploads:/data/uploads
+
+  worker:
+    image: mentor-bot-worker:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    command: python -m app.worker
+    environment:
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - UPLOADS_DIR=/data/uploads
+    depends_on:
+      - qdrant
+    volumes:
+      - uploads:/data/uploads
+
+volumes:
+  qdrant_data:
+    driver: local
+  uploads:
+    driver: local
+
+
